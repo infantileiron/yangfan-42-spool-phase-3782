@@ -10,6 +10,7 @@ from src.business.profile import PROFILE
 from src.config.settings import ARTIFACTS, Session
 from src.constants.workflow import Stage
 from src.models.base import new_id, utcnow
+from src.models.comparison import Comparison
 from src.models.dataset import Dataset
 from src.models.run import Run
 from src.services.audit import record
@@ -43,7 +44,13 @@ def claim():
         run.started_at = utcnow()
         run.attempts += 1
         dataset = db.get(Dataset, run.dataset_id)
-        return run.id, run.lease, run.parameter, dataset.rows
+        comparison_rows = None
+        if run.comparison_snapshot:
+            comparison_rows = run.comparison_snapshot.get("rows")
+        elif run.comparison_id:
+            comparison = db.get(Comparison, run.comparison_id)
+            comparison_rows = comparison.rows if comparison is not None else None
+        return run.id, run.lease, run.parameter, dataset.rows, comparison_rows
 
 
 def verify_result(result):
@@ -62,14 +69,15 @@ def verify_result(result):
 
 
 def execute(job):
-    run_id, lease, parameter, rows = job
+    run_id, lease, parameter, rows, comparison_rows = job
     artifact = None
     result = None
     error = None
     try:
-        result = verify_result(analyze(rows, parameter))
+        result = verify_result(analyze(rows, parameter, comparisons=comparison_rows))
         artifact = f"{run_id}-{lease}.csv"
         path = ARTIFACTS / artifact
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text("\ufeff" + render_csv(result["rows"], result_keys(), protect=True), encoding="utf-8")
         temporary.replace(path)

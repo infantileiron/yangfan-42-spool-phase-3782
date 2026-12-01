@@ -14,10 +14,14 @@ class CircularDensity:
         self.log_normalizer = log(2 * pi * i0(CONCENTRATION))
 
     def pdf(self, degrees):
+        if len(self.samples) == 0:
+            return np.zeros_like(np.asarray(degrees, dtype=float))
         delta = np.deg2rad(degrees)[..., None] - self.samples
         return np.exp(CONCENTRATION * np.cos(delta) - self.log_normalizer).mean(axis=-1)
 
     def arc_mass(self, starts, width_deg):
+        if len(self.samples) == 0:
+            return np.zeros(len(np.asarray(starts)), dtype=float)
         center_relative = np.deg2rad(starts)[..., None] - self.samples
         start = (center_relative + pi) % (2 * pi) - pi
         end = start + np.deg2rad(width_deg)

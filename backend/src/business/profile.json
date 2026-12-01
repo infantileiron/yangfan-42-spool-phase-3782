@@ -3,27 +3,50 @@
   "subtitle": "将台架编码器角度拟合为完整的周期密度，生成旋转一圈内的复验相位窗。",
   "team": "蒲环纺机售后试验室 · 7 人，负责检修后的环形绕线架空载复验。",
   "workflow": "检修员在围护内完成空载测试，用编码器记录落纱触发相位。复验班按照参考组的典型触发角度复测和查找偏移批。",
-  "pain_points": ["接近 359° 和 1° 的同一位置容易被表格分成两段。","只有圆均值时会掩盖同架的第二个常见触发位置。","一批偏离可能被另一批正常测次抵消，需要按复验批逐批检查。"],
-  "upstream": "读取按绕线架与参考或复验批标识的编码器角度 CSV。",
-  "downstream": "将已签发的复验窗口和值班员要复测的异常批号交给台架班。",
-  "labels": {"datasets":"落纱相位记录","runs":"相位窗验算","results":"绕线架复验检查","handoff":"相位复验单","input":"编码器相位 CSV","action":"计算复验窗口"},
+  "pain_points": ["接近 359° 和 1° 的同一位置容易被表格分成两段。","只有圆均值时会掩盖同架的第二个常见触发位置。","一批偏离可能被另一批正常测次抵消，需要按复验批逐批检查。","绕线架换过几代编码器，旧复验批必须按现用零位判定，对照不足时只暂停受影响批次。"],
+  "upstream": "读取按绕线架与参考或复验批标识的编码器角度 CSV；跨代时另导入同一测次双机读数的对照记录。",
+  "downstream": "将已签发的复验窗口和值班员要复测的异常批号交给台架班；暂停判定批次待对照记录补齐后重算。",
+  "labels": {"datasets":"落纱相位记录","runs":"相位窗验算","results":"绕线架复验检查","handoff":"相位复验单","input":"编码器相位 CSV","action":"计算复验窗口","comparisons":"编码器双机对照记录"},
   "algorithm": "环形 von Mises 核密度与弧段概率质量",
   "method": "每个参考相位贡献等权 von Mises 核，密度与 exp(64·cos(θ−θᵢ)) 成正比，使用 2πI₀(64) 归一化。以 1° 为间距枚举与输入宽度相同的弧段，借助周期 CDF 差计算概率质量。按局部极大的概率质量选至多 3 段，单段至少 12%，各段互不重叠，起止可跨 0°。用独立复验批的实际弧段命中率评估，总体至少 65%、每批至少 50%，与模型概率之差不超过 25 个百分点。窗口是台架复测位置建议。",
+  "encoder_conversion": {
+    "rule": "旧代编码器批次按现用零位判定：用同一测次双机读数拟合圆周偏移，另留整批校验；换算误差与两条路径偏移差都在 1° 内方可跨代接用；无可用换算或两路径偏移相差超过 1° 时，只暂停受影响批次。晚到对照记录补齐后用新计算单重算；原计算单重试沿用提交时锁定的对照记录快照。",
+    "tolerance_deg": 1.0,
+    "decision": "暂停判定",
+    "direction": "现用相位 ≡ 旧代相位 + 偏移（mod 360）",
+    "fit_path": "同一测次双机圆周差的圆均值",
+    "check_path": "预留整批两机角度圆均值之差，并逐测次核对换算误差"
+  },
   "seed_name": "蒲环_落纱触发相位复验_2026-11-29.csv",
-  "scenario": ["08:15 检修员导出蒲环_落纱触发相位复验_2026-11-29.csv。","08:30 核查 3 台绕线架，每台两参考批 80 次和两复验批 50 次。","08:45 输入 42° 的固定复验窗宽。","08:50 核对 PH-R03 首选窗从 336° 至 18°，同时覆盖零位两侧。","09:05 将 PH-R07-V1 零命中偏移批交故障组复验。","09:20 复核员签发 PH-R03 和 PH-R11 复验窗。"],
+  "comparison_seed_name": "蒲环_编码器跨代双机对照_2026-12-01.csv",
+  "legacy_seed_name": "蒲环_旧代编码器复验批_2026-12-01.csv",
+  "scenario": ["08:15 检修员导出蒲环_落纱触发相位复验_2026-11-29.csv。","08:30 核查 3 台绕线架，每台两参考批 80 次和两复验批 50 次。","08:45 输入 42° 的固定复验窗宽。","08:50 核对 PH-R03 首选窗从 336° 至 18°，同时覆盖零位两侧。","09:05 将 PH-R07-V1 零命中偏移批交故障组复验。","09:20 复核员签发 PH-R03 和 PH-R11 复验窗。","10:10 试验室导入 PH-R12/PH-R13/PH-R14 的跨代双机对照记录与旧代复验批。","10:20 提交带对照的计算单：PH-R12 换算在一度内跨代接用，PH-R13 两路径分歧超限、PH-R14 无对照，后两架的受影响批次暂停判定。","10:40 PH-R14 晚到的对照记录补齐，提交新计算单重算待判批；原计算单重试仍使用当时的对照记录。"],
   "columns": [
-    {"key":"sample_id","label":"测次编号","type":"text"},
+    {"key":"sample_id","label":"测次编号","type":"text","id_key":true},
     {"key":"frame","label":"绕线架编号","type":"text"},
     {"key":"batch","label":"台架试验批号","type":"text"},
     {"key":"split","label":"样本用途","type":"text","choices":["参考","复验"]},
-    {"key":"phase_deg","label":"落纱编码器相位（°）","type":"number","min":0,"max":360}
+    {"key":"phase_deg","label":"落纱编码器相位（°）","type":"number","min":0,"max":360},
+    {"key":"encoder_generation","label":"编码器代次（留空为现用零位）","type":"text","optional":true}
+  ],
+  "comparison_columns": [
+    {"key":"measure_id","label":"同一测次编号","type":"text","id_key":true},
+    {"key":"frame","label":"绕线架编号","type":"text"},
+    {"key":"from_generation","label":"旧编码器代次","type":"text"},
+    {"key":"to_generation","label":"现用编码器代次","type":"text","optional":true},
+    {"key":"batch","label":"对照批号（整批校验按批预留）","type":"text"},
+    {"key":"role","label":"记录用途","type":"text","optional":true,"choices":["拟合","校验"]},
+    {"key":"old_phase_deg","label":"旧编码器读数（°）","type":"number","min":0,"max":360},
+    {"key":"current_phase_deg","label":"现用编码器读数（°）","type":"number","min":0,"max":360},
+    {"key":"note","label":"备注","type":"text","optional":true}
   ],
   "parameter": {"key":"window_width","label":"单个相位窗宽（°）","default":42,"min":18,"max":90,"step":1,"description":"每个复验窗按固定弧长搜索，360° 与零位连续。"},
   "result_columns": [
     {"key":"sample_id","label":"绕线架"},{"key":"windows","label":"合计相位窗"},
     {"key":"mass","label":"窗口概率质量"},{"key":"blind_share","label":"独立复验命中率"},
     {"key":"blind_count","label":"复验样本数"},{"key":"primary_center","label":"首选窗中心（°）"},
-    {"key":"primary_wraps","label":"是否跨零位"},{"key":"decision","label":"复验决定"},{"key":"reason","label":"决定依据"}
+    {"key":"primary_wraps","label":"是否跨零位"},{"key":"decision","label":"复验决定"},{"key":"reason","label":"决定依据"},
+    {"key":"conversion_used","label":"用过的跨代换算"},{"key":"pause_reason","label":"暂停判定原因"}
   ],
   "chart": {"key":"mass","label":"入选窗口总概率"},
   "verification": {

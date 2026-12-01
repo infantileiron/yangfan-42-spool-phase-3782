@@ -18,6 +18,16 @@ def spool_recheck(run_id: str):
         review = lookup(db, run_id)
         authorized = set(review.samples) if review and review.decision == Decision.APPROVE.value else set()
         cards = [{
-            **card, "released": card["decision"] == "待签复验窗口" and card["sample_id"] in authorized,
+            **card,
+            "released": card["decision"] == "待签复验窗口" and card["sample_id"] in authorized,
+            "paused": card.get("decision") == "暂停判定" or bool(card.get("paused_batches")),
         } for card in result["cards"]]
-        return {"run_id": run.id, "rows": result["rows"], "window_width": result["window_width"], "frame_cards": cards}
+        return {
+            "run_id": run.id,
+            "rows": result["rows"],
+            "window_width": result["window_width"],
+            "frame_cards": cards,
+            "conversions": result.get("conversions", []),
+            "paused_batches": result.get("paused_batches", []),
+            "summary": result.get("summary"),
+        }

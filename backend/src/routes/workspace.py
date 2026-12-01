@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 from src.business.profile import PROFILE
 from src.controllers import workspace
 from src.routes.dependencies import analyst, current_account, reviewer
-from src.schemas.requests import Import, ReviewRequest, RunRequest
-from src.services import audit, datasets, exports, reviews, runs
+from src.schemas.requests import Import, RecomputeRequest, ReviewRequest, RunRequest
+from src.services import audit, comparisons, datasets, exports, reviews, runs
 
 router = APIRouter(dependencies=[Depends(current_account)])
 
@@ -28,6 +28,20 @@ router.add_api_route("/datasets/{dataset_id}", workspace.dataset_details, method
 router.add_api_route("/datasets/{dataset_id}/csv", workspace.dataset_csv, methods=["GET"])
 
 
+@router.get("/comparisons")
+def list_comparisons():
+    return comparisons.list_comparisons()
+
+
+@router.post("/comparisons", status_code=201)
+def import_comparison(body: Import, account=Depends(analyst)):
+    return comparisons.ingest(body.name, body.csv, account.email)
+
+
+router.add_api_route("/comparisons/{comparison_id}", workspace.comparison_details, methods=["GET"])
+router.add_api_route("/comparisons/{comparison_id}/csv", workspace.comparison_csv, methods=["GET"])
+
+
 @router.get("/runs")
 def list_runs():
     return runs.list_runs()
@@ -36,6 +50,16 @@ def list_runs():
 @router.post("/runs", status_code=202)
 def queue_run(body: RunRequest, account=Depends(analyst)):
     return runs.submit(body, account.email)
+
+
+@router.post("/runs/{run_id}/retry", status_code=202)
+def retry_run(run_id: str, account=Depends(analyst)):
+    return runs.retry(run_id, account.email)
+
+
+@router.post("/runs/{run_id}/recompute", status_code=202)
+def recompute_run(run_id: str, body: RecomputeRequest, account=Depends(analyst)):
+    return runs.recompute(run_id, body, account.email)
 
 
 router.add_api_route("/runs/{run_id}", workspace.run_details, methods=["GET"])

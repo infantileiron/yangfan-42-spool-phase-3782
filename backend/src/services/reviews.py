@@ -32,6 +32,17 @@ def sign(run_id, body, reviewer):
             raise HTTPException(422, "签审样本不属于这次计算。")
         if body.decision == Decision.APPROVE and not samples:
             raise HTTPException(422, "签发至少需要勾选一条结果。")
+        if body.decision == Decision.APPROVE:
+            paused = {
+                row["sample_id"] for row in run.result["rows"]
+                if row.get("decision") == "暂停判定"
+            }
+            blocked = [sample for sample in samples if sample in paused]
+            if blocked:
+                raise HTTPException(
+                    422,
+                    "以下绕线架的受影响批次已暂停判定，补齐对照并重新计算后才能签发：" + "、".join(blocked),
+                )
         review = Review(run_id=run_id, decision=body.decision.value, samples=samples, note=body.note, reviewer=reviewer)
         db.add(review)
         record(db, reviewer, f"review_{body.decision.value}", run_id)
